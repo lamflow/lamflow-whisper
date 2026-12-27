@@ -95,9 +95,7 @@ if(UNIX AND NOT APPLE)
   )
 elseif(APPLE)
   target_link_options(lmflow_whisper PRIVATE
-    "-Wl,-exported_symbol,_lmflow_kernel_plugin_abi_version"
-    "-Wl,-exported_symbol,_lmflow_kernel_plugin_core_abi_version"
-    "-Wl,-exported_symbol,_lmflow_kernel_plugin_register"
+    "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/cmake/plugin_exports_macos.txt"
   )
 endif()
 
