@@ -107,8 +107,11 @@ jobs:
           set -euo pipefail
           EXPORTS=$(nm -D --defined-only build/liblmflow_whisper.so | awk '{print $3}' | sort)
           echo "$EXPORTS"
-          COUNT=$(echo "$EXPORTS" | wc -l | tr -d ' ')
-          test "$COUNT" -eq 3
+          BAD=$(echo "$EXPORTS" | grep -Ev '^lmflow_kernel_plugin_(abi_version|core_abi_version|register|min_runtime_version|required_features|required_feature_names)$' || true)
+          test -z "$BAD"
+          for req in lmflow_kernel_plugin_abi_version lmflow_kernel_plugin_core_abi_version lmflow_kernel_plugin_register; do
+            echo "$EXPORTS" | grep -qx "$req"
+          done
 
       - name: Run KernelRunner + Graph::Reset() + CLI contract & pipeline CTests
         shell: bash

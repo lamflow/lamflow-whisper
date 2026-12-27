@@ -12,4 +12,11 @@ LMFLOW_REGISTER_KERNEL(WhisperTranscribe);
 LMFLOW_REGISTER_KERNEL(TranscriptSink);
 }  // namespace lmflow_whisper
 
+#ifdef LMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX
+LMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX(
+    "0.7.0",
+    LMFLOW_HOST_FEATURE_KERNEL_HOOKS,
+    "kernel_hooks")
+#else
 LMFLOW_DEFINE_KERNEL_PLUGIN()
+#endif

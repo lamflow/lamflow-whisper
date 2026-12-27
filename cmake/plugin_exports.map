@@ -3,6 +3,9 @@
     lmflow_kernel_plugin_abi_version;
     lmflow_kernel_plugin_core_abi_version;
     lmflow_kernel_plugin_register;
+    lmflow_kernel_plugin_min_runtime_version;
+    lmflow_kernel_plugin_required_features;
+    lmflow_kernel_plugin_required_feature_names;
   local:
     *;
 };

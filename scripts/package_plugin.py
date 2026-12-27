@@ -366,6 +366,56 @@ def verify_shared_archive(archive: Path, cli_path: Path, expected_kernels: list[
         print(f"Verified relocatable archive {archive.name}: kernels={expected_kernels} + plugin install/verify OK")
 
 
+def _parse_yaml_string_list(raw: str) -> list[str]:
+    text = raw.strip()
+    if not text or text == "[]":
+        return []
+    if text.startswith("[") and text.endswith("]"):
+        inner = text[1:-1].strip()
+        if not inner:
+            return []
+        return [item.strip().strip('"').strip("'") for item in inner.split(",") if item.strip()]
+    return [text.strip('"').strip("'")]
+
+
+def read_plugin_yaml_compat(repo_root: Path) -> dict[str, object]:
+    """Read optional runtime compatibility declarations from repo plugin.yaml."""
+    manifest = repo_root / "plugin.yaml"
+    if not manifest.is_file():
+        return {}
+    compat: dict[str, object] = {}
+    in_abi = False
+    active_list_key: str | None = None
+    for raw_line in manifest.read_text(encoding="utf-8").splitlines():
+        stripped = raw_line.split("#", 1)[0].rstrip()
+        if not stripped.strip():
+            continue
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        content = stripped.strip()
+        if indent == 0:
+            in_abi = content == "abi:"
+            active_list_key = None
+            continue
+        if not in_abi:
+            continue
+        if content.startswith("- ") and active_list_key is not None:
+            compat.setdefault(active_list_key, []).append(content[2:].strip().strip('"').strip("'"))
+            continue
+        active_list_key = None
+        if ":" not in content:
+            continue
+        key, val = [part.strip() for part in content.split(":", 1)]
+        if key == "min_lmflow_version" and val:
+            compat["min_lmflow_version"] = val.strip('"').strip("'")
+        elif key in ("required_features", "optional_features"):
+            if val:
+                compat[key] = _parse_yaml_string_list(val)
+            else:
+                compat[key] = []
+                active_list_key = key
+    return compat
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify-archive", type=Path, help="Only verify an existing packaged .tar.gz/.zip archive")
@@ -444,11 +494,12 @@ def main() -> int:
             if args.include_dir and args.include_dir.is_dir():
                 shutil.copytree(args.include_dir, bundle_dir / "include")
 
-        for fname in ("LICENSE", "README.md"):
+        for fname in ("plugin.yaml", "LICENSE", "README.md"):
             src_file = args.repo_root / fname
             if src_file.is_file():
                 shutil.copy2(src_file, bundle_dir / fname)
 
+        compat = read_plugin_yaml_compat(args.repo_root)
         meta = {
             "schema_version": 1,
             "name": args.name,
@@ -463,6 +514,7 @@ def main() -> int:
             "kernels": kernels,
             "bundled_deps": bundled_deps,
         }
+        meta.update(compat)
         (bundle_dir / "plugin.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
 
         if is_windows_target:

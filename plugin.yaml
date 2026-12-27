@@ -8,6 +8,10 @@ abi:
   core_abi_version: 6
   plugin_abi_version: 3
   min_lmflow_version: "0.7.0"
+  required_features:
+    - kernel_hooks
+  optional_features:
+    - graph_reset
 library_target: lmflow_whisper
 static_library_target: lmflow_whisper_static
 kernels:
