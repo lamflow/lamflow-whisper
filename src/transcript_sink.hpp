@@ -1,29 +1,29 @@
 // transcript_sink.hpp — writes timestamped Str transcript packets to JSONL/text file.
-#ifndef LMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_
-#define LMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_
+#ifndef LAMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_
+#define LAMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_
 
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <string>
 
-#include <lmflow/flow.hpp>
+#include <lamflow/flow.hpp>
 
-namespace lmflow_whisper {
+namespace lamflow_whisper {
 
-class TranscriptSink : public lmflow::Kernel {
+class TranscriptSink : public lamflow::Kernel {
  public:
-  static void GetContract(lmflow::Contract& c) {
-    c.InputSetBuiltin(0, LMFLOW_TYPE_STR);
+  static void GetContract(lamflow::Contract& c) {
+    c.InputSetBuiltin(0, LAMFLOW_TYPE_STR);
   }
 
-  lmflow::Status Initialize(lmflow::Context& cc) override {
+  lamflow::Status Initialize(lamflow::Context& cc) override {
     output_path_ = cc.OptionStr("output_path", "");
     print_stderr_ = cc.OptionBool("print_stderr", false);
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status BeginRun(lmflow::Context& cc) override {
+  lamflow::Status BeginRun(lamflow::Context& cc) override {
     CloseFile();
     if (!output_path_.empty()) {
       const std::filesystem::path p(output_path_);
@@ -36,11 +36,11 @@ class TranscriptSink : public lmflow::Kernel {
         return cc.Fail(("TranscriptSink: failed to open output_path: " + output_path_).c_str());
       }
     }
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Process(lmflow::Context& cc) override {
-    const lmflow::Packet pkt = cc.Input(0);
+  lamflow::Status Process(lamflow::Context& cc) override {
+    const lamflow::Packet pkt = cc.Input(0);
     const char* line_cstr = nullptr;
     if (!pkt.AsStr(&line_cstr) || !line_cstr) {
       return cc.Fail("TranscriptSink: expected STR packet");
@@ -56,17 +56,17 @@ class TranscriptSink : public lmflow::Kernel {
       std::fprintf(stderr, "[transcript] %s\n", line.c_str());
     }
     cc.CounterAdd("transcript.written", 1);
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status EndRun(lmflow::Context& /*cc*/) override {
+  lamflow::Status EndRun(lamflow::Context& /*cc*/) override {
     CloseFile();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Shutdown(lmflow::Context& /*cc*/) override {
+  lamflow::Status Shutdown(lamflow::Context& /*cc*/) override {
     CloseFile();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
  private:
@@ -82,6 +82,6 @@ class TranscriptSink : public lmflow::Kernel {
   std::ofstream out_;
 };
 
-}  // namespace lmflow_whisper
+}  // namespace lamflow_whisper
 
-#endif  // LMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_
+#endif  // LAMFLOW_WHISPER_TRANSCRIPT_SINK_HPP_

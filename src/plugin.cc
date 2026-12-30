@@ -1,22 +1,22 @@
-#include <lmflow/plugin.hpp>
+#include <lamflow/plugin.hpp>
 
 #include "audio_vad_gate.hpp"
 #include "transcript_sink.hpp"
 #include "wav_audio_source.hpp"
 #include "whisper_transcribe.hpp"
 
-namespace lmflow_whisper {
-LMFLOW_REGISTER_KERNEL(WavAudioSource);
-LMFLOW_REGISTER_KERNEL(AudioVadGate);
-LMFLOW_REGISTER_KERNEL(WhisperTranscribe);
-LMFLOW_REGISTER_KERNEL(TranscriptSink);
-}  // namespace lmflow_whisper
+namespace lamflow_whisper {
+LAMFLOW_REGISTER_KERNEL(WavAudioSource);
+LAMFLOW_REGISTER_KERNEL(AudioVadGate);
+LAMFLOW_REGISTER_KERNEL(WhisperTranscribe);
+LAMFLOW_REGISTER_KERNEL(TranscriptSink);
+}  // namespace lamflow_whisper
 
-#ifdef LMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX
-LMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX(
+#ifdef LAMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX
+LAMFLOW_DEFINE_KERNEL_PLUGIN_COMPAT_EX(
     "0.7.0",
-    LMFLOW_HOST_FEATURE_KERNEL_HOOKS,
+    LAMFLOW_HOST_FEATURE_KERNEL_HOOKS,
     "kernel_hooks")
 #else
-LMFLOW_DEFINE_KERNEL_PLUGIN()
+LAMFLOW_DEFINE_KERNEL_PLUGIN()
 #endif

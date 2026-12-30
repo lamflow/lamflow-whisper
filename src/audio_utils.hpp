@@ -1,6 +1,6 @@
 // audio_utils.hpp — shared PCM buffer, metadata, resampling, option, and logging helpers.
-#ifndef LMFLOW_WHISPER_AUDIO_UTILS_HPP_
-#define LMFLOW_WHISPER_AUDIO_UTILS_HPP_
+#ifndef LAMFLOW_WHISPER_AUDIO_UTILS_HPP_
+#define LAMFLOW_WHISPER_AUDIO_UTILS_HPP_
 
 #include <ggml.h>
 #include <whisper.h>
@@ -16,14 +16,14 @@
 #include <string>
 #include <vector>
 
-#include <lmflow/flow.hpp>
+#include <lamflow/flow.hpp>
 
-namespace lmflow_whisper {
+namespace lamflow_whisper {
 
 constexpr int kWhisperSampleRate = WHISPER_SAMPLE_RATE;  // 16000 Hz
 
 // Thread-safe quiet/verbose logging control for whisper.cpp and ggml.
-// Quiet by default so 'lmflow run --json' produces clean JSON on stdout/stderr.
+// Quiet by default so 'lamflow run --json' produces clean JSON on stdout/stderr.
 inline std::atomic<bool>& VerboseLoggingFlag() {
   static std::atomic<bool> verbose{false};
   return verbose;
@@ -89,7 +89,7 @@ inline std::string TrimWhitespace(const std::string& s) {
   return s.substr(begin, end - begin);
 }
 
-inline void SetAudioMetadata(lmflow::Packet& pkt, int sample_rate, int channels) {
+inline void SetAudioMetadata(lamflow::Packet& pkt, int sample_rate, int channels) {
   pkt.SetMetadata("audio.sample_rate", static_cast<int64_t>(sample_rate));
   pkt.SetMetadata("audio.channels", static_cast<int64_t>(channels));
   pkt.SetMetadata("audio.sample_format", "f32");
@@ -125,21 +125,21 @@ inline std::vector<float> ResampleMonoLinear(const std::vector<float>& in,
   return out;
 }
 
-// Extracts an LMFlow audio Buffer packet ([frames, channels] or 1D [frames], F32 CPU)
+// Extracts an LamFlow audio Buffer packet ([frames, channels] or 1D [frames], F32 CPU)
 // into 16 kHz mono F32 PCM suitable for Silero VAD and whisper.cpp.
-inline bool ExtractMono16kAudio(const lmflow::Packet& pkt, int default_sample_rate,
+inline bool ExtractMono16kAudio(const lamflow::Packet& pkt, int default_sample_rate,
                                 PcmChunk* out, std::string* error) {
-  LMFlowBuffer buf{};
+  LamFlowBuffer buf{};
   if (!pkt.AsBuffer(&buf)) {
     if (error) *error = "expected BUFFER packet containing F32 PCM audio";
     return false;
   }
-  if (buf.device != LMFLOW_DEVICE_CPU) {
+  if (buf.device != LAMFLOW_DEVICE_CPU) {
     if (error) *error = "audio BUFFER must reside on CPU";
     return false;
   }
-  if (buf.dtype != LMFLOW_DTYPE_F32) {
-    if (error) *error = "audio BUFFER dtype must be LMFLOW_DTYPE_F32";
+  if (buf.dtype != LAMFLOW_DTYPE_F32) {
+    if (error) *error = "audio BUFFER dtype must be LAMFLOW_DTYPE_F32";
     return false;
   }
   if (buf.ndim != 1 && buf.ndim != 2) {
@@ -213,11 +213,11 @@ inline bool ExtractMono16kAudio(const lmflow::Packet& pkt, int default_sample_ra
   return true;
 }
 
-inline lmflow::Packet MakeMono16kPacket(const std::vector<float>& samples,
+inline lamflow::Packet MakeMono16kPacket(const std::vector<float>& samples,
                                         int64_t timestamp_us) {
   const int64_t shape[2] = {static_cast<int64_t>(samples.size()), 1};
-  LMFlowBuffer buf{};
-  lmflow::Packet pkt = lmflow::Packet::NewBuffer(2, shape, LMFLOW_DTYPE_F32, &buf);
+  LamFlowBuffer buf{};
+  lamflow::Packet pkt = lamflow::Packet::NewBuffer(2, shape, LAMFLOW_DTYPE_F32, &buf);
   if (pkt.IsEmpty()) return {};
   if (!samples.empty() && buf.data) {
     std::memcpy(buf.data, samples.data(), samples.size() * sizeof(float));
@@ -227,6 +227,6 @@ inline lmflow::Packet MakeMono16kPacket(const std::vector<float>& samples,
   return pkt;
 }
 
-}  // namespace lmflow_whisper
+}  // namespace lamflow_whisper
 
-#endif  // LMFLOW_WHISPER_AUDIO_UTILS_HPP_
+#endif  // LAMFLOW_WHISPER_AUDIO_UTILS_HPP_

@@ -9,17 +9,17 @@ on:
       tag:
         description: "Release tag to build and publish (e.g. v0.7.2)"
         required: true
-      lmflow_tag:
-        description: "LMFlow native SDK release tag to build against"
+      lamflow_tag:
+        description: "LamFlow native SDK release tag to build against"
         required: false
-        default: "v0.10.0"
+        default: "v0.12.0"
 
 permissions:
   contents: write
 
 env:
-  LMFLOW_REPO: lmflow-ai/lmflow
-  LMFLOW_TAG: ${{ github.event.inputs.lmflow_tag || 'v0.10.0' }}
+  LAMFLOW_REPO: lamflow/lamflow
+  LAMFLOW_TAG: ${{ github.event.inputs.lamflow_tag || 'v0.12.0' }}
   WHISPER_TAG: v1.9.6
 
 jobs:
@@ -32,13 +32,13 @@ jobs:
         include:
           - target: linux-x86_64
             os: ubuntu-24.04
-            plugin_file: liblmflow_whisper.so
+            plugin_file: liblamflow_whisper.so
           - target: linux-aarch64
             os: ubuntu-24.04-arm
-            plugin_file: liblmflow_whisper.so
+            plugin_file: liblamflow_whisper.so
           - target: macos-arm64
             os: macos-15
-            plugin_file: liblmflow_whisper.dylib
+            plugin_file: liblamflow_whisper.dylib
 
     steps:
       - uses: actions/checkout@v4
@@ -63,25 +63,25 @@ jobs:
           curl -fsSL --retry 5 --retry-delay 3 "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz" \
             | tar -xz -C .cache/whisper.cpp --strip-components=1
 
-      - name: Cache prebuilt LMFlow SDK (${{ env.LMFLOW_TAG }})
-        id: cache-lmflow-sdk
+      - name: Cache prebuilt LamFlow SDK (${{ env.LAMFLOW_TAG }})
+        id: cache-lamflow-sdk
         uses: actions/cache@v4
         with:
-          path: .cache/lmflow-sdk
-          key: lmflow-sdk-${{ matrix.target }}-${{ env.LMFLOW_TAG }}
+          path: .cache/lamflow-sdk
+          key: lamflow-sdk-${{ matrix.target }}-${{ env.LAMFLOW_TAG }}
 
-      - name: Download prebuilt LMFlow SDK (${{ env.LMFLOW_TAG }})
-        if: steps.cache-lmflow-sdk.outputs.cache-hit != 'true'
+      - name: Download prebuilt LamFlow SDK (${{ env.LAMFLOW_TAG }})
+        if: steps.cache-lamflow-sdk.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
-          ASSET="lmflow-${LMFLOW_TAG}-${{ matrix.target }}.tar.gz"
-          mkdir -p .cache/lmflow-sdk
-          curl -fsSL --retry 5 --retry-delay 3 "https://github.com/${LMFLOW_REPO}/releases/download/${LMFLOW_TAG}/${ASSET}" \
-            | tar -xz -C .cache/lmflow-sdk --strip-components=1
-          .cache/lmflow-sdk/bin/lmflow --version
+          ASSET="lamflow-${LAMFLOW_TAG}-${{ matrix.target }}.tar.gz"
+          mkdir -p .cache/lamflow-sdk
+          curl -fsSL --retry 5 --retry-delay 3 "https://github.com/${LAMFLOW_REPO}/releases/download/${LAMFLOW_TAG}/${ASSET}" \
+            | tar -xz -C .cache/lamflow-sdk --strip-components=1
+          .cache/lamflow-sdk/bin/lamflow --version
 
-      - name: Configure, build, and test portable lmflow-whisper
+      - name: Configure, build, and test portable lamflow-whisper
         shell: bash
         run: |
           set -euo pipefail
@@ -97,7 +97,7 @@ jobs:
           fi
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$PWD/.cache/lmflow-sdk" \
+            -DCMAKE_PREFIX_PATH="$PWD/.cache/lamflow-sdk" \
             -DWHISPER_SOURCE_DIR="$PWD/.cache/whisper.cpp" \
             "${EXTRA_ARGS[@]}"
           cmake --build build --parallel
@@ -111,8 +111,8 @@ jobs:
           set -euo pipefail
           python3 scripts/package_plugin.py \
             --kind shared_plugin \
-            --name lmflow-whisper \
-            --repo lmflow-ai/lmflow-whisper \
+            --name lamflow-whisper \
+            --repo lamflow/lamflow-whisper \
             --tag "${RELEASE_TAG}" \
             --target "${{ matrix.target }}" \
             --plugin-binary "build/${{ matrix.plugin_file }}" \
@@ -123,7 +123,7 @@ jobs:
           ARCHIVE=$(ls -1 dist/*.tar.gz | head -n 1)
           python3 scripts/package_plugin.py \
             --verify-archive "$ARCHIVE" \
-            --verify-cli ".cache/lmflow-sdk/bin/lmflow" \
+            --verify-cli ".cache/lamflow-sdk/bin/lamflow" \
             --kernels "WavAudioSource,AudioVadGate,WhisperTranscribe,TranscriptSink"
           mv .cache/whisper.cpp.hidden .cache/whisper.cpp
 
@@ -166,66 +166,66 @@ jobs:
         with:
           arch: x64
 
-      - name: Cache LMFlow Windows SDK (${{ env.LMFLOW_TAG }})
-        id: cache-lmflow-sdk
+      - name: Cache LamFlow Windows SDK (${{ env.LAMFLOW_TAG }})
+        id: cache-lamflow-sdk
         uses: actions/cache@v4
         with:
-          path: .cache/lmflow-sdk
-          key: lmflow-sdk-windows-x86_64-${{ env.LMFLOW_TAG }}
+          path: .cache/lamflow-sdk
+          key: lamflow-sdk-windows-x86_64-${{ env.LAMFLOW_TAG }}
 
-      - name: Install Rust toolchain (if building LMFlow SDK from source)
-        if: steps.cache-lmflow-sdk.outputs.cache-hit != 'true'
+      - name: Install Rust toolchain (if building LamFlow SDK from source)
+        if: steps.cache-lamflow-sdk.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Acquire LMFlow Windows SDK (${{ env.LMFLOW_TAG }})
-        if: steps.cache-lmflow-sdk.outputs.cache-hit != 'true'
+      - name: Acquire LamFlow Windows SDK (${{ env.LAMFLOW_TAG }})
+        if: steps.cache-lamflow-sdk.outputs.cache-hit != 'true'
         shell: pwsh
         env:
-          SDK_REPO: ${{ env.LMFLOW_REPO }}
-          SDK_TAG: ${{ env.LMFLOW_TAG }}
+          SDK_REPO: ${{ env.LAMFLOW_REPO }}
+          SDK_TAG: ${{ env.LAMFLOW_TAG }}
         run: |
           $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path .cache/lmflow-sdk | Out-Null
-          $asset = "lmflow-$env:SDK_TAG-windows-x86_64.zip"
+          New-Item -ItemType Directory -Force -Path .cache/lamflow-sdk | Out-Null
+          $asset = "lamflow-$env:SDK_TAG-windows-x86_64.zip"
           $url = "https://github.com/$env:SDK_REPO/releases/download/$env:SDK_TAG/$asset"
           Write-Host "Checking prebuilt Windows SDK at $url ..."
           $PSNativeCommandUseErrorActionPreference = $false
-          & curl.exe -fsSL --retry 3 --retry-delay 2 -o .cache/lmflow-sdk.zip $url 2>$null
-          if ($LASTEXITCODE -eq 0 -and (Test-Path .cache/lmflow-sdk.zip)) {
+          & curl.exe -fsSL --retry 3 --retry-delay 2 -o .cache/lamflow-sdk.zip $url 2>$null
+          if ($LASTEXITCODE -eq 0 -and (Test-Path .cache/lamflow-sdk.zip)) {
             $PSNativeCommandUseErrorActionPreference = $true
-            Expand-Archive -Path .cache/lmflow-sdk.zip -DestinationPath .cache/lmflow-sdk-extract -Force
-            $top = Get-ChildItem .cache/lmflow-sdk-extract -Directory | Select-Object -First 1
+            Expand-Archive -Path .cache/lamflow-sdk.zip -DestinationPath .cache/lamflow-sdk-extract -Force
+            $top = Get-ChildItem .cache/lamflow-sdk-extract -Directory | Select-Object -First 1
             if ($top) {
-              Copy-Item -Path "$($top.FullName)\*" -Destination .cache/lmflow-sdk -Recurse -Force
+              Copy-Item -Path "$($top.FullName)\*" -Destination .cache/lamflow-sdk -Recurse -Force
             } else {
-              Copy-Item -Path ".cache/lmflow-sdk-extract\*" -Destination .cache/lmflow-sdk -Recurse -Force
+              Copy-Item -Path ".cache/lamflow-sdk-extract\*" -Destination .cache/lamflow-sdk -Recurse -Force
             }
-            Remove-Item -Recurse -Force .cache/lmflow-sdk.zip, .cache/lmflow-sdk-extract
+            Remove-Item -Recurse -Force .cache/lamflow-sdk.zip, .cache/lamflow-sdk-extract
           } else {
             Write-Host "Prebuilt Windows SDK not yet published for $env:SDK_TAG; building from tag source..."
-            Remove-Item -Force -ErrorAction SilentlyContinue .cache/lmflow-sdk.zip
+            Remove-Item -Force -ErrorAction SilentlyContinue .cache/lamflow-sdk.zip
             $PSNativeCommandUseErrorActionPreference = $true
-            git clone --depth 1 --branch $env:SDK_TAG "https://github.com/$env:SDK_REPO.git" .cache/lmflow-src
-            cmake -S .cache/lmflow-src -B .cache/lmflow-build -A x64 `
-              -DLMFLOW_BUILD_TESTS=OFF `
-              -DLMFLOW_BUILD_CLI=ON `
-              -DLMFLOW_BUILD_FFMPEG_PLUGINS=OFF `
-              -DLMFLOW_BUILD_SHARED_LIBS=ON
-            cmake --build .cache/lmflow-build --config Release --parallel
-            cmake --install .cache/lmflow-build --config Release --prefix "$PWD\.cache\lmflow-sdk"
-            Remove-Item -Recurse -Force .cache/lmflow-src, .cache/lmflow-build
+            git clone --depth 1 --branch $env:SDK_TAG "https://github.com/$env:SDK_REPO.git" .cache/lamflow-src
+            cmake -S .cache/lamflow-src -B .cache/lamflow-build -A x64 `
+              -DLAMFLOW_BUILD_TESTS=OFF `
+              -DLAMFLOW_BUILD_CLI=ON `
+              -DLAMFLOW_BUILD_FFMPEG_PLUGINS=OFF `
+              -DLAMFLOW_BUILD_SHARED_LIBS=ON
+            cmake --build .cache/lamflow-build --config Release --parallel
+            cmake --install .cache/lamflow-build --config Release --prefix "$PWD\.cache\lamflow-sdk"
+            Remove-Item -Recurse -Force .cache/lamflow-src, .cache/lamflow-build
           }
           $PSNativeCommandUseErrorActionPreference = $true
-          & .cache/lmflow-sdk/bin/lmflow.exe --version
+          & .cache/lamflow-sdk/bin/lamflow.exe --version
 
-      - name: Configure, build, and test portable lmflow-whisper
+      - name: Configure, build, and test portable lamflow-whisper
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           $pyExe = (Get-Command python).Source
           cmake -S . -B build -A x64 `
-            -DCMAKE_PREFIX_PATH="$PWD\.cache\lmflow-sdk" `
+            -DCMAKE_PREFIX_PATH="$PWD\.cache\lamflow-sdk" `
             -DWHISPER_SOURCE_DIR="$PWD\.cache\whisper.cpp" `
             -DPython3_EXECUTABLE="$pyExe" `
             -DGGML_NATIVE=OFF `
@@ -243,11 +243,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           python scripts/package_plugin.py `
             --kind shared_plugin `
-            --name lmflow-whisper `
-            --repo lmflow-ai/lmflow-whisper `
+            --name lamflow-whisper `
+            --repo lamflow/lamflow-whisper `
             --tag "$env:RELEASE_TAG" `
             --target windows-x86_64 `
-            --plugin-binary "build/Release/lmflow_whisper.dll" `
+            --plugin-binary "build/Release/lamflow_whisper.dll" `
             --kernels "WavAudioSource,AudioVadGate,WhisperTranscribe,TranscriptSink" `
             --out-dir dist
           Move-Item .cache/whisper.cpp .cache/whisper.cpp.hidden
@@ -255,7 +255,7 @@ jobs:
           $archive = (Get-ChildItem dist/*.zip | Select-Object -First 1).FullName
           python scripts/package_plugin.py `
             --verify-archive "$archive" `
-            --verify-cli "$PWD\.cache\lmflow-sdk\bin\lmflow.exe" `
+            --verify-cli "$PWD\.cache\lamflow-sdk\bin\lamflow.exe" `
             --kernels "WavAudioSource,AudioVadGate,WhisperTranscribe,TranscriptSink"
           Move-Item .cache/whisper.cpp.hidden .cache/whisper.cpp
 
@@ -291,7 +291,7 @@ jobs:
           else
             gh release create "${RELEASE_TAG}" \
               --repo "${GITHUB_REPOSITORY}" \
-              --title "lmflow-whisper ${RELEASE_TAG}" \
-              --notes "Prebuilt Plugin ABI v3 / Core ABI v6 bundles for lmflow-whisper (whisper.cpp ${WHISPER_TAG} statically linked; linux-x86_64, linux-aarch64, macos-arm64, windows-x86_64). Verified relocatable against LMFlow ${LMFLOW_TAG}." \
+              --title "lamflow-whisper ${RELEASE_TAG}" \
+              --notes "Prebuilt Plugin ABI v3 / Core ABI v6 bundles for lamflow-whisper (whisper.cpp ${WHISPER_TAG} statically linked; linux-x86_64, linux-aarch64, macos-arm64, windows-x86_64). Verified relocatable against LamFlow ${LAMFLOW_TAG}." \
               "${ASSETS[@]}" SHA256SUMS.txt
           fi

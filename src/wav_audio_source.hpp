@@ -1,6 +1,6 @@
 // wav_audio_source.hpp — zero-dependency RIFF/WAV (PCM16 / IEEE F32) streaming source.
-#ifndef LMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_
-#define LMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_
+#ifndef LAMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_
+#define LAMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_
 
 #include <algorithm>
 #include <cstdint>
@@ -10,21 +10,21 @@
 #include <string>
 #include <vector>
 
-#include <lmflow/flow.hpp>
+#include <lamflow/flow.hpp>
 
 #include "audio_utils.hpp"
 
-namespace lmflow_whisper {
+namespace lamflow_whisper {
 
-class WavAudioSource : public lmflow::Kernel {
+class WavAudioSource : public lamflow::Kernel {
  public:
-  static void GetContract(lmflow::Contract& c) {
-    c.OutputSetBuiltin(0, LMFLOW_TYPE_BUFFER);
+  static void GetContract(lamflow::Contract& c) {
+    c.OutputSetBuiltin(0, LAMFLOW_TYPE_BUFFER);
   }
 
-  lmflow::Status Initialize(lmflow::Context& cc) override {
+  lamflow::Status Initialize(lamflow::Context& cc) override {
     const char* path_cstr = nullptr;
-    if (cc.RequireOption("path", &path_cstr) != LMFLOW_OK || !path_cstr || !*path_cstr) {
+    if (cc.RequireOption("path", &path_cstr) != LAMFLOW_OK || !path_cstr || !*path_cstr) {
       return cc.Fail("WavAudioSource: required option 'path' is missing or empty");
     }
     path_ = path_cstr;
@@ -62,19 +62,19 @@ class WavAudioSource : public lmflow::Kernel {
       return cc.Fail(err.c_str());
     }
     cc.CounterAdd("wav.files_loaded", 1);
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status BeginRun(lmflow::Context& /*cc*/) override {
+  lamflow::Status BeginRun(lamflow::Context& /*cc*/) override {
     cursor_frame_ = 0;
     chunk_index_ = 0;
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Process(lmflow::Context& cc) override {
+  lamflow::Status Process(lamflow::Context& cc) override {
     if (cursor_frame_ >= total_frames_) {
       cc.SourceDone();
-      return lmflow::Status::Ok();
+      return lamflow::Status::Ok();
     }
 
     const int64_t frames_per_chunk = std::max<int64_t>(
@@ -83,8 +83,8 @@ class WavAudioSource : public lmflow::Kernel {
     const int64_t ts_us = (cursor_frame_ * 1000000LL) / sample_rate_;
 
     const int64_t shape[2] = {count, channels_};
-    LMFlowBuffer buf{};
-    lmflow::Packet pkt = lmflow::Packet::NewBuffer(2, shape, LMFLOW_DTYPE_F32, &buf);
+    LamFlowBuffer buf{};
+    lamflow::Packet pkt = lamflow::Packet::NewBuffer(2, shape, LAMFLOW_DTYPE_F32, &buf);
     if (pkt.IsEmpty() || !buf.data) {
       return cc.Fail("WavAudioSource: failed to allocate output BUFFER");
     }
@@ -106,7 +106,7 @@ class WavAudioSource : public lmflow::Kernel {
     ++chunk_index_;
     cc.CounterAdd("wav.chunks_emitted", 1);
     cc.Emit(0, std::move(pkt));
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
  private:
@@ -229,6 +229,6 @@ class WavAudioSource : public lmflow::Kernel {
   int64_t chunk_index_ = 0;
 };
 
-}  // namespace lmflow_whisper
+}  // namespace lamflow_whisper
 
-#endif  // LMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_
+#endif  // LAMFLOW_WHISPER_WAV_AUDIO_SOURCE_HPP_

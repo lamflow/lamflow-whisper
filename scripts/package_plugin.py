@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package a relocatable LMFlow Plugin ABI v3 release archive and verify it.
+"""Package a relocatable LamFlow Plugin ABI v3 release archive and verify it.
 
 Produces:
   <out-dir>/<archive-stem>.tar.gz  (Unix targets)
@@ -7,7 +7,7 @@ Produces:
 
 Archive internal layout (shared_plugin, Unix):
   <archive-stem>/
-    <liblmflow_*.so | liblmflow_*.dylib>
+    <liblamflow_*.so | liblamflow_*.dylib>
     deps/                # private non-system runtime shared libs (when present)
     plugin.json          # self-describing bundle metadata
     LICENSE
@@ -15,7 +15,7 @@ Archive internal layout (shared_plugin, Unix):
 
 Archive internal layout (shared_plugin, Windows):
   <archive-stem>/
-    <lmflow_*.dll>
+    <lamflow_*.dll>
     <*.dll>              # private runtime DLLs alongside entrypoint (LoadLibraryExW DLL_LOAD_DIR)
     deps/                # optional third-party license/notice docs
     plugin.json
@@ -291,7 +291,7 @@ def bundle_macos(plugin_src: Path, plugin_dst: Path, deps_dir: Path, search_dirs
 def bundle_windows(plugin_dst: Path, bundle_dir: Path, search_dirs: list[Path]) -> list[str]:
     """Copy non-system runtime DLLs from --search-dir into bundle_dir next to <plugin>.dll.
 
-    LMFlow loads Windows plugins with LoadLibraryExW(LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+    LamFlow loads Windows plugins with LoadLibraryExW(LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
     LOAD_LIBRARY_SEARCH_DEFAULT_DIRS), so private dependency DLLs must live next to the
     plugin DLL at bundle root rather than under deps/.
     """
@@ -315,7 +315,7 @@ def bundle_windows(plugin_dst: Path, bundle_dir: Path, search_dirs: list[Path]) 
 
 
 def verify_shared_archive(archive: Path, cli_path: Path, expected_kernels: list[str]) -> None:
-    with tempfile.TemporaryDirectory(prefix="lmflow-verify-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="lamflow-verify-") as tmp:
         tmp_path = Path(tmp)
         unpack_dir = tmp_path / "unpacked"
         unpack_dir.mkdir()
@@ -341,10 +341,10 @@ def verify_shared_archive(archive: Path, cli_path: Path, expected_kernels: list[
         base_env = {
             k: v
             for k, v in os.environ.items()
-            if k not in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "LMFLOW_KERNEL_PATH", "LMFLOW_PLUGIN_HOME")
+            if k not in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH", "LAMFLOW_KERNEL_PATH", "LAMFLOW_PLUGIN_HOME")
         }
         env = dict(base_env)
-        env["LMFLOW_KERNEL_PATH"] = str(bundle_root)
+        env["LAMFLOW_KERNEL_PATH"] = str(bundle_root)
         out = run([str(cli_path), "kernels", "--json", "--contracts"], env=env)
         data = json.loads(out)
         by_name = {k["name"]: k for k in data.get("kernels", [])}
@@ -358,9 +358,9 @@ def verify_shared_archive(archive: Path, cli_path: Path, expected_kernels: list[
             if status not in ("declared", "dynamic"):
                 raise RuntimeError(f"kernel {name!r} contract status is {status!r}, expected 'declared' or 'dynamic'")
 
-        # End-to-end plugin store verification: install + verify into isolated LMFLOW_PLUGIN_HOME.
+        # End-to-end plugin store verification: install + verify into isolated LAMFLOW_PLUGIN_HOME.
         store_env = dict(base_env)
-        store_env["LMFLOW_PLUGIN_HOME"] = str(tmp_path / "plugin-home")
+        store_env["LAMFLOW_PLUGIN_HOME"] = str(tmp_path / "plugin-home")
         run([str(cli_path), "plugin", "install", str(archive.resolve())], env=store_env)
         run([str(cli_path), "plugin", "verify", meta["name"]], env=store_env)
         print(f"Verified relocatable archive {archive.name}: kernels={expected_kernels} + plugin install/verify OK")
@@ -405,8 +405,8 @@ def read_plugin_yaml_compat(repo_root: Path) -> dict[str, object]:
         if ":" not in content:
             continue
         key, val = [part.strip() for part in content.split(":", 1)]
-        if key == "min_lmflow_version" and val:
-            compat["min_lmflow_version"] = val.strip('"').strip("'")
+        if key == "min_lamflow_version" and val:
+            compat["min_lamflow_version"] = val.strip('"').strip("'")
         elif key in ("required_features", "optional_features"):
             if val:
                 compat[key] = _parse_yaml_string_list(val)
@@ -420,8 +420,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--verify-archive", type=Path, help="Only verify an existing packaged .tar.gz/.zip archive")
     ap.add_argument("--kind", choices=["shared_plugin", "static_lib"])
-    ap.add_argument("--name", help="Package name, e.g. lmflow-onnx")
-    ap.add_argument("--repo", help="GitHub repo, e.g. lmflow-ai/lmflow-onnx")
+    ap.add_argument("--name", help="Package name, e.g. lamflow-onnx")
+    ap.add_argument("--repo", help="GitHub repo, e.g. lamflow/lamflow-onnx")
     ap.add_argument("--tag", help="Release tag, e.g. v0.6.0")
     ap.add_argument("--target", help="Target triple/slug, e.g. linux-x86_64 or windows-x86_64")
     ap.add_argument("--plugin-binary", type=Path, help="Built plugin .so/.dylib/.dll (for shared_plugin)")
@@ -432,7 +432,7 @@ def main() -> int:
     ap.add_argument("--kernels", required=True, help="Comma-separated kernel names")
     ap.add_argument("--repo-root", type=Path, default=Path("."), help="Repo root containing LICENSE/README.md")
     ap.add_argument("--out-dir", type=Path)
-    ap.add_argument("--verify-cli", type=Path, help="Path to lmflow CLI for clean relocatability verification")
+    ap.add_argument("--verify-cli", type=Path, help="Path to lamflow CLI for clean relocatability verification")
     args = ap.parse_args()
 
     kernels = [k.strip() for k in args.kernels.split(",") if k.strip()]
@@ -450,7 +450,7 @@ def main() -> int:
     is_windows_target = args.target.startswith("windows-")
     archive_path = args.out_dir / (f"{stem}.zip" if is_windows_target else f"{stem}.tar.gz")
 
-    with tempfile.TemporaryDirectory(prefix="lmflow-stage-") as stage_tmp:
+    with tempfile.TemporaryDirectory(prefix="lamflow-stage-") as stage_tmp:
         stage_root = Path(stage_tmp)
         bundle_dir = stage_root / stem
         bundle_dir.mkdir(parents=True)

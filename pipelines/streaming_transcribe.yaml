@@ -1,8 +1,8 @@
 # Streaming audio transcription pipeline with VAD gating, metadata routing,
 # fault isolation (on_error: skip), and bounded lossless backpressure.
 #
-# Run with LMFlow CLI:
-#   LMFLOW_KERNEL_PATH=./build lmflow run pipelines/streaming_transcribe.yaml \
+# Run with LamFlow CLI:
+#   LAMFLOW_KERNEL_PATH=./build lamflow run pipelines/streaming_transcribe.yaml \
 #     --json --trace /tmp/whisper-trace.json --diag-dot /tmp/whisper-diag.dot -- \
 #     wav_path=/path/to/jfk.wav \
 #     vad_model_path=/path/to/silero-v6.2.0-ggml.bin \

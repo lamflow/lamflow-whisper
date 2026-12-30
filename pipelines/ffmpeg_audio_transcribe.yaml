@@ -1,9 +1,9 @@
 # Real-time or file-based FFmpeg audio -> Silero VAD -> Whisper transcription.
-# Requires LMFlow built with FFmpeg plugins (e.g., lmflow-v0.7.0-linux-x86_64-ffmpeg.tar.gz).
+# Requires LamFlow built with FFmpeg plugins (e.g., lamflow-v0.7.0-linux-x86_64-ffmpeg.tar.gz).
 # Replace AudioFileRead with AudioCapture (device: "default") for live microphone input.
 #
 # Run:
-#   LMFLOW_KERNEL_PATH=./build lmflow run pipelines/ffmpeg_audio_transcribe.yaml \
+#   LAMFLOW_KERNEL_PATH=./build lamflow run pipelines/ffmpeg_audio_transcribe.yaml \
 #     --json --trace /tmp/ffmpeg-whisper.json --diag-dot /tmp/ffmpeg-whisper.dot -- \
 #     audio_path=/path/to/recording.mp3 \
 #     vad_model_path=/path/to/silero-v6.2.0-ggml.bin \
