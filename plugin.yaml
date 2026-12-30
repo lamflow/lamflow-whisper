@@ -1,13 +1,13 @@
 schema_version: 1
 name: lamflow-whisper
-version: 0.7.2
+version: 0.12.0
 license: Apache-2.0
 repository: https://github.com/lamflow/lamflow-whisper
 description: Out-of-tree Whisper.cpp + Silero/Energy VAD streaming audio transcription plugin for LamFlow.
 abi:
   core_abi_version: 6
   plugin_abi_version: 3
-  min_lamflow_version: "0.7.0"
+  min_lamflow_version: "0.12.0"
   required_features:
     - kernel_hooks
   optional_features:

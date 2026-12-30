@@ -7,7 +7,7 @@
 
 Out-of-tree **Plugin ABI v3** streaming audio AI plugin for [LamFlow](https://github.com/lamflow/lamflow), combining native GGML **Silero VAD** (or zero-model energy VAD) with **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** speech transcription.
 
-- **Zero ABI changes**: builds directly against any prebuilt **LamFlow `v0.7.0+` SDK** (Core ABI v6 / Plugin ABI v3) via `find_package(lamflow CONFIG REQUIRED)` and `lamflow_add_plugin()`.
+- **Zero ABI changes**: builds directly against any prebuilt **LamFlow `v0.12.0+` SDK** (Core ABI v6 / Plugin ABI v3) via `find_package(lamflow CONFIG REQUIRED)` and `lamflow_add_plugin()`.
 - **Two VAD modes**:
   - `mode: gate` — stateful streaming speech segmentation (Silero LSTM state persisted across chunks, trailing speech flushed on `EndRun`, LSTM reset on `Graph::Reset()` without reloading model weights).
   - `mode: annotate` — forwards every audio frame with `vad_confidence` / `vad_speech` metadata for downstream LamFlow `type: route` nodes.
@@ -79,10 +79,10 @@ lamflow kernels --json --contracts | grep WhisperTranscribe
 ## Build from Source (Prebuilt LamFlow SDK)
 
 ```bash
-# 1. Download a prebuilt LamFlow v0.9.0+ SDK tarball (or install via install.sh)
-curl -fsSL https://github.com/lamflow/lamflow/releases/download/v0.9.0/lamflow-v0.9.0-linux-x86_64.tar.gz \
+# 1. Download a prebuilt LamFlow v0.12.0+ SDK tarball (or install via install.sh)
+curl -fsSL https://github.com/lamflow/lamflow/releases/download/v0.12.0/lamflow-v0.12.0-linux-x86_64.tar.gz \
   | tar -xz -C /tmp
-SDK_DIR=/tmp/lamflow-v0.9.0-linux-x86_64
+SDK_DIR=/tmp/lamflow-v0.12.0-linux-x86_64
 
 # 2. Configure & build (automatically fetches whisper.cpp v1.9.6 or pass -DWHISPER_SOURCE_DIR=...)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$SDK_DIR"
@@ -114,7 +114,7 @@ LAMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lamflow" run pipelines/streaming_trans
   infer_concurrency=1 infer_pool_threads=1 queue_capacity=32 fail_on_corrupt=true
 ```
 
-For live microphone or compressed audio files (`.mp3`, `.m4a`, `.ogg`, `.flac`) using LamFlow's FFmpeg build (`lamflow-v0.9.0-*-ffmpeg.tar.gz`), see [`pipelines/ffmpeg_audio_transcribe.yaml`](pipelines/ffmpeg_audio_transcribe.yaml).
+For live microphone or compressed audio files (`.mp3`, `.m4a`, `.ogg`, `.flac`) using LamFlow's FFmpeg build (`lamflow-v0.12.0-*-ffmpeg.tar.gz`), see [`pipelines/ffmpeg_audio_transcribe.yaml`](pipelines/ffmpeg_audio_transcribe.yaml).
 
 ---
 
