@@ -1,22 +1,22 @@
-# lmflow-whisper
+# lamflow-whisper
 
-[![Release](https://img.shields.io/github/v/release/lmflow-ai/lmflow-whisper?style=flat-square&color=14b8a6)](https://github.com/lmflow-ai/lmflow-whisper/releases)
-[![CI](https://github.com/lmflow-ai/lmflow-whisper/actions/workflows/ci.yml/badge.svg)](https://github.com/lmflow-ai/lmflow-whisper/actions/workflows/ci.yml)
-[![ABI](https://img.shields.io/badge/ABI-Core%20v6%20%C2%B7%20Plugin%20v3-0f172a?style=flat-square)](https://github.com/lmflow-ai/lmflow/blob/main/docs/kernel-plugins.md)
+[![Release](https://img.shields.io/github/v/release/lamflow/lamflow-whisper?style=flat-square&color=14b8a6)](https://github.com/lamflow/lamflow-whisper/releases)
+[![CI](https://github.com/lamflow/lamflow-whisper/actions/workflows/ci.yml/badge.svg)](https://github.com/lamflow/lamflow-whisper/actions/workflows/ci.yml)
+[![ABI](https://img.shields.io/badge/ABI-Core%20v6%20%C2%B7%20Plugin%20v3-0f172a?style=flat-square)](https://github.com/lamflow/lamflow/blob/main/docs/kernel-plugins.md)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
 
-Out-of-tree **Plugin ABI v3** streaming audio AI plugin for [LMFlow](https://github.com/lmflow-ai/lmflow), combining native GGML **Silero VAD** (or zero-model energy VAD) with **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** speech transcription.
+Out-of-tree **Plugin ABI v3** streaming audio AI plugin for [LamFlow](https://github.com/lamflow/lamflow), combining native GGML **Silero VAD** (or zero-model energy VAD) with **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** speech transcription.
 
-- **Zero ABI changes**: builds directly against any prebuilt **LMFlow `v0.7.0+` SDK** (Core ABI v6 / Plugin ABI v3) via `find_package(lmflow CONFIG REQUIRED)` and `lmflow_add_plugin()`.
+- **Zero ABI changes**: builds directly against any prebuilt **LamFlow `v0.7.0+` SDK** (Core ABI v6 / Plugin ABI v3) via `find_package(lamflow CONFIG REQUIRED)` and `lamflow_add_plugin()`.
 - **Two VAD modes**:
   - `mode: gate` — stateful streaming speech segmentation (Silero LSTM state persisted across chunks, trailing speech flushed on `EndRun`, LSTM reset on `Graph::Reset()` without reloading model weights).
-  - `mode: annotate` — forwards every audio frame with `vad_confidence` / `vad_speech` metadata for downstream LMFlow `type: route` nodes.
+  - `mode: annotate` — forwards every audio frame with `vad_confidence` / `vad_speech` metadata for downstream LamFlow `type: route` nodes.
 - **Resident weights & parallel decoding**: `WhisperTranscribe` loads the GGML/GGUF model once in `Initialize` (`whisper_init_from_file_with_params_no_state`) and manages a thread-safe `whisper_state*` pool so `max_in_flight > 1` scales across CPU cores and `Graph::Reset()` reuses weights with zero reload overhead.
-- **Fault isolation & profiling**: ready-to-run YAML pipelines demonstrate `on_error: skip` corrupt-chunk tolerance, `type: route` conditional routing, `input_queues` bounded backpressure, and `lmflow run --json --trace --diag-dot`.
+- **Fault isolation & profiling**: ready-to-run YAML pipelines demonstrate `on_error: skip` corrupt-chunk tolerance, `type: route` conditional routing, `input_queues` bounded backpressure, and `lamflow run --json --trace --diag-dot`.
 
 ---
 
-## Exported Kernels (`lmflow kernels --json --contracts`)
+## Exported Kernels (`lamflow kernels --json --contracts`)
 
 | Kernel | Input Ports | Output Ports | Role |
 | --- | --- | --- | --- |
@@ -26,8 +26,8 @@ Out-of-tree **Plugin ABI v3** streaming audio AI plugin for [LMFlow](https://git
 | `TranscriptSink` | `0: Str` | *(none)* | Writes newline-delimited JSONL/text transcripts to disk (and/or stderr), flushed on `EndRun` |
 
 ### Audio Packet Contract (Compatible with Built-in `AudioFileRead` / `AudioCapture`)
-All audio kernels follow LMFlow's built-in FFmpeg audio buffer layout:
-- `LMFlowBuffer`: `LMFLOW_DTYPE_F32`, CPU memory, 2D shape `[frames, channels]` (interleaved float32 PCM in `[-1.0, 1.0]`).
+All audio kernels follow LamFlow's built-in FFmpeg audio buffer layout:
+- `LamFlowBuffer`: `LAMFLOW_DTYPE_F32`, CPU memory, 2D shape `[frames, channels]` (interleaved float32 PCM in `[-1.0, 1.0]`).
 - Packet timestamp: presentation time in **microseconds** (`int64_t`).
 - Metadata keys: `audio.sample_rate` (`i64`), `audio.channels` (`i64`), `audio.sample_format` (`"f32"`).
 
@@ -62,27 +62,27 @@ All audio kernels follow LMFlow's built-in FFmpeg audio buffer layout:
 
 ## Prebuilt Releases & Quick Install
 
-Prebuilt SHA-256 verified bundles are published on [GitHub Releases](https://github.com/lmflow-ai/lmflow-whisper/releases) for **4 desktop & edge platforms**:
+Prebuilt SHA-256 verified bundles are published on [GitHub Releases](https://github.com/lamflow/lamflow-whisper/releases) for **4 desktop & edge platforms**:
 
 | Target | Artifact | Format |
 | --- | --- | --- |
-| `linux-x86_64` | `lmflow-whisper-<tag>-linux-x86_64.tar.gz` | Shared plugin (`liblmflow_whisper.so`) |
-| `linux-aarch64` | `lmflow-whisper-<tag>-linux-aarch64.tar.gz` | Shared plugin (`liblmflow_whisper.so`) |
-| `macos-arm64` | `lmflow-whisper-<tag>-macos-arm64.tar.gz` | Shared plugin (`liblmflow_whisper.dylib`) |
-| `windows-x86_64` | `lmflow-whisper-<tag>-windows-x86_64.zip` | Shared plugin (`lmflow_whisper.dll`) |
+| `linux-x86_64` | `lamflow-whisper-<tag>-linux-x86_64.tar.gz` | Shared plugin (`liblamflow_whisper.so`) |
+| `linux-aarch64` | `lamflow-whisper-<tag>-linux-aarch64.tar.gz` | Shared plugin (`liblamflow_whisper.so`) |
+| `macos-arm64` | `lamflow-whisper-<tag>-macos-arm64.tar.gz` | Shared plugin (`liblamflow_whisper.dylib`) |
+| `windows-x86_64` | `lamflow-whisper-<tag>-windows-x86_64.zip` | Shared plugin (`lamflow_whisper.dll`) |
 
 ```bash
-lmflow plugin install lmflow-whisper
-lmflow kernels --json --contracts | grep WhisperTranscribe
+lamflow plugin install lamflow-whisper
+lamflow kernels --json --contracts | grep WhisperTranscribe
 ```
 
-## Build from Source (Prebuilt LMFlow SDK)
+## Build from Source (Prebuilt LamFlow SDK)
 
 ```bash
-# 1. Download a prebuilt LMFlow v0.9.0+ SDK tarball (or install via install.sh)
-curl -fsSL https://github.com/lmflow-ai/lmflow/releases/download/v0.9.0/lmflow-v0.9.0-linux-x86_64.tar.gz \
+# 1. Download a prebuilt LamFlow v0.9.0+ SDK tarball (or install via install.sh)
+curl -fsSL https://github.com/lamflow/lamflow/releases/download/v0.9.0/lamflow-v0.9.0-linux-x86_64.tar.gz \
   | tar -xz -C /tmp
-SDK_DIR=/tmp/lmflow-v0.9.0-linux-x86_64
+SDK_DIR=/tmp/lamflow-v0.9.0-linux-x86_64
 
 # 2. Configure & build (automatically fetches whisper.cpp v1.9.6 or pass -DWHISPER_SOURCE_DIR=...)
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$SDK_DIR"
@@ -94,12 +94,12 @@ ctest --test-dir build --output-on-failure
 
 ### Inspect Exported Contracts
 ```bash
-LMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lmflow" kernels --json --contracts
+LAMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lamflow" kernels --json --contracts
 ```
 
 ### Run Streaming Pipeline with `--trace` and `--diag-dot`
 ```bash
-LMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lmflow" run pipelines/streaming_transcribe.yaml \
+LAMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lamflow" run pipelines/streaming_transcribe.yaml \
   --json \
   --trace /tmp/whisper-trace.json \
   --diag-dot /tmp/whisper-diag.dot \
@@ -114,24 +114,24 @@ LMFLOW_KERNEL_PATH=./build "$SDK_DIR/bin/lmflow" run pipelines/streaming_transcr
   infer_concurrency=1 infer_pool_threads=1 queue_capacity=32 fail_on_corrupt=true
 ```
 
-For live microphone or compressed audio files (`.mp3`, `.m4a`, `.ogg`, `.flac`) using LMFlow's FFmpeg build (`lmflow-v0.9.0-*-ffmpeg.tar.gz`), see [`pipelines/ffmpeg_audio_transcribe.yaml`](pipelines/ffmpeg_audio_transcribe.yaml).
+For live microphone or compressed audio files (`.mp3`, `.m4a`, `.ogg`, `.flac`) using LamFlow's FFmpeg build (`lamflow-v0.9.0-*-ffmpeg.tar.gz`), see [`pipelines/ffmpeg_audio_transcribe.yaml`](pipelines/ffmpeg_audio_transcribe.yaml).
 
 ---
 
 ## Reproducible Latency & Peak RSS Benchmark
 
-Measured with [`benchmarks/run_benchmark.py`](benchmarks/run_benchmark.py) driving `lmflow run --json --trace --diag-dot` on Linux `x86_64` (Ubuntu 24.04, 64 vCPU host) using LMFlow `v0.7.0` SDK, `whisper.cpp v1.9.6`, Silero VAD `v6.2.0` GGML (`for-tests-silero-v6.2.0-ggml.bin`), `for-tests-ggml-tiny.en.bin`, and `jfk.wav` repeated 3× (`26.29 s` speech across 12 VAD-gated segments, `max_tokens=32`):
+Measured with [`benchmarks/run_benchmark.py`](benchmarks/run_benchmark.py) driving `lamflow run --json --trace --diag-dot` on Linux `x86_64` (Ubuntu 24.04, 64 vCPU host) using LamFlow `v0.7.0` SDK, `whisper.cpp v1.9.6`, Silero VAD `v6.2.0` GGML (`for-tests-silero-v6.2.0-ggml.bin`), `for-tests-ggml-tiny.en.bin`, and `jfk.wav` repeated 3× (`26.29 s` speech across 12 VAD-gated segments, `max_tokens=32`):
 
 | Profile | `max_in_flight` × `n_threads` | Wall Time | Wall RTF | Peak RSS | Silero VAD p50 / p95 | Whisper `process` p50 / p95 | `vad_router` p50 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `serial_1x` | `1 × 4` | **5018.8 ms** | **0.191×** (5.2× real-time) | **148.5 MB** | 2.20 / 2.65 ms | 404.4 / 436.9 ms | 0.004 ms |
 | `parallel_4x` | `4 × 2` | **2516.6 ms** | **0.096×** (10.4× real-time) | **515.8 MB** | 1.11 / 2.36 ms | 761.9 / 794.3 ms | 0.005 ms |
 
-> Note: `parallel_4x` shares a single resident `whisper_context` across 4 concurrent `whisper_state*` slots, achieving **2.0× end-to-end throughput speedup** while trading extra per-slot decoder state memory (`~92 MB` per concurrent slot) — an exact illustration of tuning `max_in_flight` vs peak RSS via `lmflow run --json --trace`.
+> Note: `parallel_4x` shares a single resident `whisper_context` across 4 concurrent `whisper_state*` slots, achieving **2.0× end-to-end throughput speedup** while trading extra per-slot decoder state memory (`~92 MB` per concurrent slot) — an exact illustration of tuning `max_in_flight` vs peak RSS via `lamflow run --json --trace`.
 
 ### Physical Android `arm64-v8a` Benchmark (8-Core ARMv9 Mobile CPU)
 
-Measured on a physical Android `arm64-v8a` mobile device (8-core ARMv9 CPU `4x2.6 GHz + 4x2.0 GHz`, `asimdhp`/`asimddp`/`i8mm`) statically linking prebuilt `lmflow-v0.7.0-android-arm64` + `whisper.cpp v1.9.6` (compiled with NDK r27c `-march=armv8.2-a+fp16+dotprod+i8mm`):
+Measured on a physical Android `arm64-v8a` mobile device (8-core ARMv9 CPU `4x2.6 GHz + 4x2.0 GHz`, `asimdhp`/`asimddp`/`i8mm`) statically linking prebuilt `lamflow-v0.7.0-android-arm64` + `whisper.cpp v1.9.6` (compiled with NDK r27c `-march=armv8.2-a+fp16+dotprod+i8mm`):
 
 - `whisper_plugin_test`: **ALL PASSED** on-device.
 - Real speech transcription (`jfk.wav x 3 = 33.8 s`, Silero VAD `v6.2.0` GGML gating 12 voiced segments, exact JFK transcript):
@@ -150,7 +150,7 @@ Measured on a physical Android `arm64-v8a` mobile device (8-core ARMv9 CPU `4x2.
 ### Reproduce Locally
 ```bash
 python3 benchmarks/run_benchmark.py \
-  --cli "$SDK_DIR/bin/lmflow" \
+  --cli "$SDK_DIR/bin/lamflow" \
   --plugin-dir ./build \
   --yaml pipelines/streaming_transcribe.yaml \
   --wav build/_deps/whisper_cpp-src/samples/jfk.wav \

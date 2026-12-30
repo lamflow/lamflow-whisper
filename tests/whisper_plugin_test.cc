@@ -1,5 +1,5 @@
-// whisper_plugin_test.cc — KernelRunner & Graph::Reset() tests for lmflow-whisper.
-#include <lmflow/flow.hpp>
+// whisper_plugin_test.cc — KernelRunner & Graph::Reset() tests for lamflow-whisper.
+#include <lamflow/flow.hpp>
 
 #include <cmath>
 #include <cstdio>
@@ -39,12 +39,12 @@ int g_failures = 0;
     }                                                                      \
   } while (0)
 
-lmflow::Packet MakeToneChunk(size_t frames, int sample_rate, int channels,
+lamflow::Packet MakeToneChunk(size_t frames, int sample_rate, int channels,
                              float amplitude, float freq_hz, int64_t ts_us,
                              bool inject_nan = false) {
   const int64_t shape[2] = {static_cast<int64_t>(frames), static_cast<int64_t>(channels)};
-  LMFlowBuffer buf{};
-  lmflow::Packet pkt = lmflow::Packet::NewBuffer(2, shape, LMFLOW_DTYPE_F32, &buf);
+  LamFlowBuffer buf{};
+  lamflow::Packet pkt = lamflow::Packet::NewBuffer(2, shape, LAMFLOW_DTYPE_F32, &buf);
   auto* dst = static_cast<float*>(buf.data);
   constexpr double kTwoPi = 6.28318530717958647692;
   for (size_t i = 0; i < frames; ++i) {
@@ -58,14 +58,14 @@ lmflow::Packet MakeToneChunk(size_t frames, int sample_rate, int channels,
   if (inject_nan && frames > 0) {
     dst[0] = std::numeric_limits<float>::quiet_NaN();
   }
-  lmflow_whisper::SetAudioMetadata(pkt, sample_rate, channels);
+  lamflow_whisper::SetAudioMetadata(pkt, sample_rate, channels);
   pkt.At(ts_us);
   return pkt;
 }
 
 void TestEnergyVadGateAndAnnotate() {
   {
-    lmflow::KernelRunner runner("AudioVadGate", 1, 1);
+    lamflow::KernelRunner runner("AudioVadGate", 1, 1);
     EXPECT_TRUE(runner.set_options_json(
         R"({"vad_backend":"energy","mode":"annotate","threshold":0.50,"energy_threshold":0.02})").ok());
     EXPECT_TRUE(runner.initialize().ok());
@@ -76,7 +76,7 @@ void TestEnergyVadGateAndAnnotate() {
     auto out0 = runner.try_next(0);
     EXPECT_TRUE(out0.has_value());
     if (out0) {
-      LMFlowBuffer b0{};
+      LamFlowBuffer b0{};
       EXPECT_TRUE(out0->AsBuffer(&b0));
       EXPECT_EQ(b0.ndim, 2);
       EXPECT_EQ(b0.shape[0], 4000);
@@ -107,7 +107,7 @@ void TestEnergyVadGateAndAnnotate() {
   }
 
   {
-    lmflow::KernelRunner runner("AudioVadGate", 1, 1);
+    lamflow::KernelRunner runner("AudioVadGate", 1, 1);
     EXPECT_TRUE(runner.set_options_json(
         R"({"vad_backend":"energy","mode":"gate","threshold":0.50,"energy_threshold":0.02,)"
         R"("min_speech_ms":200,"min_silence_ms":300,"speech_pad_ms":64,"fail_on_corrupt_chunk":true})").ok());
@@ -152,10 +152,10 @@ void TestEnergyVadGateAndAnnotate() {
 void TestSileroVadAndWhisperRunner(const std::string& whisper_model,
                                    const std::string& silero_model,
                                    const std::string& jfk_wav) {
-  std::vector<lmflow::Packet> chunks;
+  std::vector<lamflow::Packet> chunks;
   {
-    lmflow::KernelRunner src("WavAudioSource", 0, 1);
-    const std::string opts = "{\"path\":\"" + lmflow_whisper::JsonEscape(jfk_wav) +
+    lamflow::KernelRunner src("WavAudioSource", 0, 1);
+    const std::string opts = "{\"path\":\"" + lamflow_whisper::JsonEscape(jfk_wav) +
                              "\",\"chunk_ms\":500}";
     EXPECT_TRUE(src.set_options_json(opts.c_str()).ok());
     EXPECT_TRUE(src.initialize().ok());
@@ -172,12 +172,12 @@ void TestSileroVadAndWhisperRunner(const std::string& whisper_model,
     EXPECT_TRUE(src.shutdown().ok());
   }
 
-  std::vector<lmflow::Packet> speech_segments;
+  std::vector<lamflow::Packet> speech_segments;
   {
-    lmflow::KernelRunner vad("AudioVadGate", 1, 1);
+    lamflow::KernelRunner vad("AudioVadGate", 1, 1);
     const std::string opts =
         "{\"vad_backend\":\"silero\",\"vad_model_path\":\"" +
-        lmflow_whisper::JsonEscape(silero_model) +
+        lamflow_whisper::JsonEscape(silero_model) +
         "\",\"mode\":\"gate\",\"threshold\":0.50,\"min_speech_ms\":250,"
         "\"min_silence_ms\":300,\"speech_pad_ms\":150}";
     EXPECT_TRUE(vad.set_options_json(opts.c_str()).ok());
@@ -185,14 +185,14 @@ void TestSileroVadAndWhisperRunner(const std::string& whisper_model,
 
     for (int run = 0; run < 2; ++run) {
       EXPECT_TRUE(vad.begin_run().ok());
-      std::vector<lmflow::Packet> run_segments;
+      std::vector<lamflow::Packet> run_segments;
       EXPECT_TRUE(vad.add_input(0, MakeToneChunk(8000, 16000, 1, 0.0f, 200.0f, 0)).ok());
       EXPECT_TRUE(vad.process(0).ok());
       EXPECT_TRUE(!vad.try_next(0).has_value());
 
       for (size_t i = 0; i < chunks.size(); ++i) {
         const int64_t ts = static_cast<int64_t>((i + 1) * 500000);
-        lmflow::Packet copy = chunks[i].Clone();
+        lamflow::Packet copy = chunks[i].Clone();
         copy.At(ts);
         EXPECT_TRUE(vad.add_input(0, std::move(copy)).ok());
         EXPECT_TRUE(vad.process(ts).ok());
@@ -215,9 +215,9 @@ void TestSileroVadAndWhisperRunner(const std::string& whisper_model,
   }
 
   {
-    lmflow::KernelRunner w("WhisperTranscribe", 1, 1);
+    lamflow::KernelRunner w("WhisperTranscribe", 1, 1);
     const std::string opts =
-        "{\"model_path\":\"" + lmflow_whisper::JsonEscape(whisper_model) +
+        "{\"model_path\":\"" + lamflow_whisper::JsonEscape(whisper_model) +
         "\",\"language\":\"en\",\"n_threads\":2,\"max_tokens\":32,"
         "\"output_format\":\"json\",\"fail_on_corrupt_audio\":true}";
     EXPECT_TRUE(w.set_options_json(opts.c_str()).ok());
@@ -229,7 +229,7 @@ void TestSileroVadAndWhisperRunner(const std::string& whisper_model,
       EXPECT_TRUE(w.add_input(0, MakeToneChunk(1600, 16000, 1, 0.1f, 300.0f, 0, true)).ok());
       EXPECT_TRUE(!w.process(0).ok());
 
-      lmflow::Packet seg = speech_segments[0].Clone();
+      lamflow::Packet seg = speech_segments[0].Clone();
       const int64_t seg_ts = seg.Timestamp();
       EXPECT_TRUE(w.add_input(0, std::move(seg)).ok());
       EXPECT_TRUE(w.process(seg_ts).ok());
@@ -259,7 +259,7 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
                                   const std::string& silero_model,
                                   const std::string& jfk_wav) {
   const std::filesystem::path out_file =
-      std::filesystem::temp_directory_path() / "lmflow_whisper_graph_reset_test.jsonl";
+      std::filesystem::temp_directory_path() / "lamflow_whisper_graph_reset_test.jsonl";
   std::error_code ec;
   std::filesystem::remove(out_file, ec);
 
@@ -273,7 +273,7 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
        << "    kernel: WavAudioSource\n"
        << "    output_ports: [raw_audio]\n"
        << "    options:\n"
-       << "      path: \"" << lmflow_whisper::JsonEscape(jfk_wav) << "\"\n"
+       << "      path: \"" << lamflow_whisper::JsonEscape(jfk_wav) << "\"\n"
        << "      chunk_ms: 500\n"
        << "      inject_corrupt_chunk_index: 1\n"
        << "  - name: vad\n"
@@ -283,7 +283,7 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
        << "    on_error: skip\n"
        << "    options:\n"
        << "      vad_backend: silero\n"
-       << "      vad_model_path: \"" << lmflow_whisper::JsonEscape(silero_model) << "\"\n"
+       << "      vad_model_path: \"" << lamflow_whisper::JsonEscape(silero_model) << "\"\n"
        << "      mode: gate\n"
        << "      threshold: 0.50\n"
        << "      min_speech_ms: 250\n"
@@ -306,7 +306,7 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
        << "    input_ports: [routed_speech]\n"
        << "    output_ports: [transcript]\n"
        << "    options:\n"
-       << "      model_path: \"" << lmflow_whisper::JsonEscape(whisper_model) << "\"\n"
+       << "      model_path: \"" << lamflow_whisper::JsonEscape(whisper_model) << "\"\n"
        << "      language: en\n"
        << "      n_threads: 1\n"
        << "      max_tokens: 32\n"
@@ -315,32 +315,32 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
        << "    kernel: TranscriptSink\n"
        << "    input_ports: [transcript]\n"
        << "    options:\n"
-       << "      output_path: \"" << lmflow_whisper::JsonEscape(out_file.string()) << "\"\n"
+       << "      output_path: \"" << lamflow_whisper::JsonEscape(out_file.string()) << "\"\n"
        << "  - name: silence_sink\n"
        << "    kernel: SinkKernel\n"
        << "    input_ports: [routed_silence]\n";
 
-  std::unique_ptr<LMFlowGraph, decltype(&lmflow_graph_free)> g(
-      lmflow_graph_new(), &lmflow_graph_free);
+  std::unique_ptr<LamFlowGraph, decltype(&lamflow_graph_free)> g(
+      lamflow_graph_new(), &lamflow_graph_free);
   EXPECT_TRUE(g != nullptr);
   const std::string yaml_str = yaml.str();
-  EXPECT_EQ(lmflow_graph_init_from_yaml(g.get(), yaml_str.c_str()), LMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_init_from_yaml(g.get(), yaml_str.c_str()), LAMFLOW_OK);
 
-  EXPECT_EQ(lmflow_graph_start(g.get()), LMFLOW_OK);
-  EXPECT_EQ(lmflow_graph_wait_done(g.get()), LMFLOW_OK);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "vad.model_loads"), 1);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "whisper.model_loads"), 1);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "vad.corrupt_chunks"), 1);
-  const int64_t segs1 = lmflow_graph_counter_value(g.get(), "whisper.transcripts_out");
+  EXPECT_EQ(lamflow_graph_start(g.get()), LAMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_wait_done(g.get()), LAMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "vad.model_loads"), 1);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "whisper.model_loads"), 1);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "vad.corrupt_chunks"), 1);
+  const int64_t segs1 = lamflow_graph_counter_value(g.get(), "whisper.transcripts_out");
   EXPECT_TRUE(segs1 >= 1);
 
-  EXPECT_EQ(lmflow_graph_reset(g.get()), LMFLOW_OK);
-  EXPECT_EQ(lmflow_graph_start(g.get()), LMFLOW_OK);
-  EXPECT_EQ(lmflow_graph_wait_done(g.get()), LMFLOW_OK);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "vad.model_loads"), 0);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "whisper.model_loads"), 0);
-  EXPECT_EQ(lmflow_graph_counter_value(g.get(), "vad.corrupt_chunks"), 1);
-  const int64_t segs2 = lmflow_graph_counter_value(g.get(), "whisper.transcripts_out");
+  EXPECT_EQ(lamflow_graph_reset(g.get()), LAMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_start(g.get()), LAMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_wait_done(g.get()), LAMFLOW_OK);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "vad.model_loads"), 0);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "whisper.model_loads"), 0);
+  EXPECT_EQ(lamflow_graph_counter_value(g.get(), "vad.corrupt_chunks"), 1);
+  const int64_t segs2 = lamflow_graph_counter_value(g.get(), "whisper.transcripts_out");
   EXPECT_EQ(segs2, segs1);
 
   std::ifstream in(out_file);
@@ -355,12 +355,12 @@ void TestGraphResetAndOnErrorSkip(const std::string& whisper_model,
 
 }  // namespace
 
-namespace lmflow_whisper {
-LMFLOW_REGISTER_KERNEL(WavAudioSource);
-LMFLOW_REGISTER_KERNEL(AudioVadGate);
-LMFLOW_REGISTER_KERNEL(WhisperTranscribe);
-LMFLOW_REGISTER_KERNEL(TranscriptSink);
-}  // namespace lmflow_whisper
+namespace lamflow_whisper {
+LAMFLOW_REGISTER_KERNEL(WavAudioSource);
+LAMFLOW_REGISTER_KERNEL(AudioVadGate);
+LAMFLOW_REGISTER_KERNEL(WhisperTranscribe);
+LAMFLOW_REGISTER_KERNEL(TranscriptSink);
+}  // namespace lamflow_whisper
 
 int main(int argc, char** argv) {
   if (argc < 4) {

@@ -9,10 +9,10 @@ on:
     - cron: '47 19 * * *'
   workflow_dispatch:
     inputs:
-      lmflow_tag:
-        description: "LMFlow release tag to download the prebuilt SDK from"
+      lamflow_tag:
+        description: "LamFlow release tag to download the prebuilt SDK from"
         required: false
-        default: "v0.10.0"
+        default: "auto"
 
 permissions:
   contents: read
@@ -22,8 +22,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  LMFLOW_REPO: lmflow-ai/lmflow
-  LMFLOW_TAG: ${{ github.event.inputs.lmflow_tag || 'v0.10.0' }}
+  LAMFLOW_REPO: lamflow/lamflow
+  LAMFLOW_TAG: ${{ github.event.inputs.lamflow_tag || 'auto' }}
   WHISPER_TAG: v1.9.6
   PLUGIN_KERNELS: "WavAudioSource,AudioVadGate,WhisperTranscribe,TranscriptSink"
   CI_PACKAGE_TAG: "v0.0.0-ci"
@@ -36,9 +36,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: macos-arm64 (LMFlow SDK + whisper.cpp)
+          - name: macos-arm64 (LamFlow SDK + whisper.cpp)
             os: macos-15
-            lmflow_platform: macos-arm64
+            lamflow_platform: macos-arm64
 
     steps:
       - uses: actions/checkout@v4
@@ -59,23 +59,94 @@ jobs:
           curl -fsSL --retry 5 --retry-delay 3 "https://github.com/ggml-org/whisper.cpp/archive/refs/tags/${WHISPER_TAG}.tar.gz" \
             | tar -xz -C .cache/whisper.cpp --strip-components=1
 
-      - name: Cache prebuilt LMFlow SDK
-        id: cache-lmflow-sdk
-        uses: actions/cache@v4
-        with:
-          path: .cache/lmflow-sdk
-          key: lmflow-sdk-${{ matrix.lmflow_platform }}-${{ env.LMFLOW_TAG }}
-
-      - name: Download prebuilt LMFlow SDK
-        if: steps.cache-lmflow-sdk.outputs.cache-hit != 'true'
+      - name: Resolve LamFlow SDK tag
+        id: lamflow-tag
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAMFLOW_REPO: ${{ env.LAMFLOW_REPO }}
+          LAMFLOW_TAG: ${{ env.LAMFLOW_TAG }}
+          SDK_SUFFIX: ${{ matrix.lamflow_platform }}
         run: |
           set -euo pipefail
-          ASSET="lmflow-${LMFLOW_TAG}-${{ matrix.lmflow_platform }}.tar.gz"
-          mkdir -p .cache/lmflow-sdk
-          curl -fsSL --retry 5 --retry-delay 3 "https://github.com/${LMFLOW_REPO}/releases/download/${LMFLOW_TAG}/${ASSET}" \
-            | tar -xz -C .cache/lmflow-sdk --strip-components=1
-          .cache/lmflow-sdk/bin/lmflow --version
+          MODE="source"
+          TAG=""
+          if [ "$LAMFLOW_TAG" != "main" ]; then
+            if [ "$LAMFLOW_TAG" = "auto" ]; then
+              CANDIDATE=$(gh release view --repo "$LAMFLOW_REPO" --json tagName --jq .tagName 2>/dev/null || true)
+            else
+              CANDIDATE="$LAMFLOW_TAG"
+            fi
+            if [ -n "$CANDIDATE" ]; then
+              ASSET="lamflow-${CANDIDATE}-${SDK_SUFFIX}.tar.gz"
+              if gh release view "$CANDIDATE" --repo "$LAMFLOW_REPO" --json assets --jq '.assets[].name' 2>/dev/null | grep -qx "$ASSET"; then
+                TAG="$CANDIDATE"
+                MODE="release"
+              fi
+            fi
+          fi
+          if [ "$MODE" = "source" ]; then
+            MAIN_SHA=$(git ls-remote "https://github.com/${LAMFLOW_REPO}.git" refs/heads/main | awk '{print substr($1,1,12)}')
+            TAG="main-${MAIN_SHA:-head}"
+          fi
+          echo "Resolved LamFlow SDK: mode=${MODE} tag=${TAG} (${SDK_SUFFIX})"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache LamFlow SDK (${{ steps.lamflow-tag.outputs.tag }})
+        id: cache-lamflow-sdk
+        uses: actions/cache@v4
+        with:
+          path: .cache/lamflow-sdk
+          key: lamflow-sdk-${{ matrix.lamflow_platform }}-${{ steps.lamflow-tag.outputs.tag }}
+
+      - name: Acquire LamFlow native SDK (prebuilt release archive or main fallback)
+        if: steps.cache-lamflow-sdk.outputs.cache-hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAMFLOW_REPO: ${{ env.LAMFLOW_REPO }}
+          TAG: ${{ steps.lamflow-tag.outputs.tag }}
+          MODE: ${{ steps.lamflow-tag.outputs.mode }}
+          SDK_SUFFIX: ${{ matrix.lamflow_platform }}
+        run: |
+          set -euo pipefail
+          SDK_DIR=".cache/lamflow-sdk"
+          case "$SDK_DIR" in
+            /*) SDK_ABS="$SDK_DIR" ;;
+            *)  SDK_ABS="$PWD/$SDK_DIR" ;;
+          esac
+          mkdir -p "$SDK_ABS" /tmp/lamflow-sdk-archive
+          USE_RELEASE=false
+          if [ "$MODE" = "release" ]; then
+            ASSET="lamflow-${TAG}-${SDK_SUFFIX}.tar.gz"
+            if gh release download "$TAG" --repo "$LAMFLOW_REPO" --pattern "$ASSET" --dir /tmp/lamflow-sdk-archive --clobber 2>/dev/null; then
+              tar xzf "/tmp/lamflow-sdk-archive/${ASSET}" -C "$SDK_ABS" --strip-components=1
+              if grep -q "lamflow_add_plugin" "$SDK_ABS/lib/cmake/lamflow/lamflowConfig.cmake" 2>/dev/null; then
+                echo "Using prebuilt LamFlow SDK ${LAMFLOW_REPO}@${TAG} (${ASSET})"
+                USE_RELEASE=true
+              else
+                rm -rf "$SDK_ABS"/*
+              fi
+            fi
+          fi
+          if [ "$USE_RELEASE" = "false" ]; then
+            rm -rf /tmp/lamflow-src /tmp/lamflow-build
+            git clone --depth 1 "https://github.com/${LAMFLOW_REPO}.git" /tmp/lamflow-src
+            export MACOSX_DEPLOYMENT_TARGET=13.0
+            cmake -S /tmp/lamflow-src -B /tmp/lamflow-build \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DLAMFLOW_BUILD_CLI=ON \
+              -DLAMFLOW_BUILD_SHARED_LIBS=OFF \
+              -DLAMFLOW_BUILD_FFMPEG_PLUGINS=OFF \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 \
+              -DLAMFLOW_BUILD_TESTS=OFF
+            cmake --build /tmp/lamflow-build --parallel
+            cmake --install /tmp/lamflow-build --prefix "$SDK_ABS"
+            rm -rf /tmp/lamflow-src /tmp/lamflow-build
+          fi
+          rm -rf /tmp/lamflow-sdk-archive
+          "$SDK_ABS/bin/lamflow" --version
 
       - name: Configure and build portable plugin + C++ tests
         shell: bash
@@ -83,7 +154,7 @@ jobs:
           set -euo pipefail
           cmake -S . -B build \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_PREFIX_PATH="$PWD/.cache/lmflow-sdk" \
+            -DCMAKE_PREFIX_PATH="$PWD/.cache/lamflow-sdk" \
             -DWHISPER_SOURCE_DIR="$PWD/.cache/whisper.cpp" \
             -DGGML_NATIVE=OFF
           cmake --build build --parallel
@@ -92,11 +163,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          EXPORTS=$(nm -gU build/liblmflow_whisper.dylib | awk '{print $3}' | sed 's/^_//' | sort)
+          EXPORTS=$(nm -gU build/liblamflow_whisper.dylib | awk '{print $3}' | sed 's/^_//' | sort)
           echo "$EXPORTS"
-          BAD=$(echo "$EXPORTS" | grep -Ev '^lmflow_kernel_plugin_(abi_version|core_abi_version|register|min_runtime_version|required_features|required_feature_names)$' || true)
+          BAD=$(echo "$EXPORTS" | grep -Ev '^lamflow_kernel_plugin_(abi_version|core_abi_version|register|min_runtime_version|required_features|required_feature_names)$' || true)
           test -z "$BAD"
-          for req in lmflow_kernel_plugin_abi_version lmflow_kernel_plugin_core_abi_version lmflow_kernel_plugin_register; do
+          for req in lamflow_kernel_plugin_abi_version lamflow_kernel_plugin_core_abi_version lamflow_kernel_plugin_register; do
             echo "$EXPORTS" | grep -qx "$req"
           done
 
@@ -111,7 +182,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 benchmarks/run_benchmark.py \
-            --cli "$PWD/.cache/lmflow-sdk/bin/lmflow" \
+            --cli "$PWD/.cache/lamflow-sdk/bin/lamflow" \
             --plugin-dir "$PWD/build" \
             --yaml pipelines/streaming_transcribe.yaml \
             --wav .cache/whisper.cpp/samples/jfk.wav \
@@ -128,11 +199,11 @@ jobs:
           trap 'if [ -d .cache/whisper.cpp.hidden ]; then mv .cache/whisper.cpp.hidden .cache/whisper.cpp; fi' EXIT
           python3 scripts/package_plugin.py \
             --kind shared_plugin \
-            --name lmflow-whisper \
-            --repo lmflow-ai/lmflow-whisper \
+            --name lamflow-whisper \
+            --repo lamflow/lamflow-whisper \
             --tag "${CI_PACKAGE_TAG}" \
-            --target "${{ matrix.lmflow_platform }}" \
-            --plugin-binary "build/liblmflow_whisper.dylib" \
+            --target "${{ matrix.lamflow_platform }}" \
+            --plugin-binary "build/liblamflow_whisper.dylib" \
             --kernels "${PLUGIN_KERNELS}" \
             --out-dir dist
           mv .cache/whisper.cpp .cache/whisper.cpp.hidden
@@ -140,5 +211,5 @@ jobs:
           ARCHIVE=$(ls -1 dist/*.tar.gz | head -n 1)
           python3 scripts/package_plugin.py \
             --verify-archive "$ARCHIVE" \
-            --verify-cli ".cache/lmflow-sdk/bin/lmflow" \
+            --verify-cli ".cache/lamflow-sdk/bin/lamflow" \
             --kernels "${PLUGIN_KERNELS}"

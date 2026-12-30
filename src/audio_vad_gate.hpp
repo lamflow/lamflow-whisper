@@ -1,6 +1,6 @@
 // audio_vad_gate.hpp — streaming Silero VAD (GGML via whisper.cpp) + Energy VAD kernel.
-#ifndef LMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_
-#define LMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_
+#ifndef LAMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_
+#define LAMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_
 
 #include <whisper.h>
 
@@ -11,22 +11,22 @@
 #include <string>
 #include <vector>
 
-#include <lmflow/flow.hpp>
+#include <lamflow/flow.hpp>
 
 #include "audio_utils.hpp"
 
-namespace lmflow_whisper {
+namespace lamflow_whisper {
 
-class AudioVadGate : public lmflow::Kernel {
+class AudioVadGate : public lamflow::Kernel {
  public:
-  static void GetContract(lmflow::Contract& c) {
-    c.InputSetBuiltin(0, LMFLOW_TYPE_BUFFER);
-    c.OutputSetBuiltin(0, LMFLOW_TYPE_BUFFER);
+  static void GetContract(lamflow::Contract& c) {
+    c.InputSetBuiltin(0, LAMFLOW_TYPE_BUFFER);
+    c.OutputSetBuiltin(0, LAMFLOW_TYPE_BUFFER);
   }
 
   ~AudioVadGate() noexcept(false) override { ReleaseModel(); }
 
-  lmflow::Status Initialize(lmflow::Context& cc) override {
+  lamflow::Status Initialize(lamflow::Context& cc) override {
     const bool verbose = cc.OptionBool("verbose", false);
     ConfigureWhisperLogging(verbose);
 
@@ -116,16 +116,16 @@ class AudioVadGate : public lmflow::Kernel {
       }
       cc.CounterAdd("vad.model_loads", 1);
     }
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status BeginRun(lmflow::Context& /*cc*/) override {
+  lamflow::Status BeginRun(lamflow::Context& /*cc*/) override {
     ResetRunState();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Process(lmflow::Context& cc) override {
-    const lmflow::Packet pkt = cc.Input(0);
+  lamflow::Status Process(lamflow::Context& cc) override {
+    const lamflow::Packet pkt = cc.Input(0);
     PcmChunk chunk;
     std::string err;
     if (!ExtractMono16kAudio(pkt, default_sample_rate_, &chunk, &err)) {
@@ -146,7 +146,7 @@ class AudioVadGate : public lmflow::Kernel {
     last_input_ts_ = std::max(last_input_ts_, chunk.timestamp_us);
     if (chunk.mono_16k.empty()) {
       cc.CounterAdd("vad.chunks_dropped", 1);
-      return lmflow::Status::Ok();
+      return lamflow::Status::Ok();
     }
 
     std::vector<float> window_probs;
@@ -160,7 +160,7 @@ class AudioVadGate : public lmflow::Kernel {
 
     if (mode_ == "annotate") {
       const int64_t emit_ts = NextMonotonicTs(chunk.timestamp_us);
-      lmflow::Packet out = MakeMono16kPacket(chunk.mono_16k, emit_ts);
+      lamflow::Packet out = MakeMono16kPacket(chunk.mono_16k, emit_ts);
       if (out.IsEmpty()) {
         return cc.Fail("AudioVadGate: failed to allocate output BUFFER");
       }
@@ -181,7 +181,7 @@ class AudioVadGate : public lmflow::Kernel {
         cc.CounterAdd("vad.silence_chunks", 1);
       }
       cc.Emit(0, std::move(out));
-      return lmflow::Status::Ok();
+      return lamflow::Status::Ok();
     }
 
     // Gate mode: stateful streaming utterance segmentation across 32 ms frames.
@@ -271,12 +271,12 @@ class AudioVadGate : public lmflow::Kernel {
     if (!emitted_any && !in_speech_) {
       cc.CounterAdd("vad.chunks_dropped", 1);
     }
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status EndRun(lmflow::Context& cc) override {
+  lamflow::Status EndRun(lamflow::Context& cc) override {
     if (mode_ == "gate" && in_speech_ &&
-        cc.TerminationKind() == LMFLOW_TERMINATION_NORMAL) {
+        cc.TerminationKind() == LAMFLOW_TERMINATION_NORMAL) {
       const size_t min_speech_samples =
           (static_cast<size_t>(min_speech_ms_) * kWhisperSampleRate) / 1000;
       if (segment_pcm_.size() >= min_speech_samples) {
@@ -291,12 +291,12 @@ class AudioVadGate : public lmflow::Kernel {
     in_speech_ = false;
     segment_pcm_.clear();
     pre_roll_.clear();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Shutdown(lmflow::Context& /*cc*/) override {
+  lamflow::Status Shutdown(lamflow::Context& /*cc*/) override {
     ReleaseModel();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
  private:
@@ -329,9 +329,9 @@ class AudioVadGate : public lmflow::Kernel {
     return ts;
   }
 
-  bool EmitSegment(lmflow::Context& cc, int64_t desired_ts) {
+  bool EmitSegment(lamflow::Context& cc, int64_t desired_ts) {
     const int64_t emit_ts = NextMonotonicTs(desired_ts);
-    lmflow::Packet out = MakeMono16kPacket(segment_pcm_, emit_ts);
+    lamflow::Packet out = MakeMono16kPacket(segment_pcm_, emit_ts);
     if (out.IsEmpty()) return false;
 
     const int64_t start_ms = (segment_start_sample_ * 1000LL) / kWhisperSampleRate;
@@ -418,6 +418,6 @@ class AudioVadGate : public lmflow::Kernel {
   int64_t last_emitted_ts_ = -1;
 };
 
-}  // namespace lmflow_whisper
+}  // namespace lamflow_whisper
 
-#endif  // LMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_
+#endif  // LAMFLOW_WHISPER_AUDIO_VAD_GATE_HPP_

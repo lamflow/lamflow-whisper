@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproducible latency, RTF, and peak RSS benchmark via lmflow run --json --trace --diag-dot."""
+"""Reproducible latency, RTF, and peak RSS benchmark via lamflow run --json --trace --diag-dot."""
 import argparse
 import json
 import os
@@ -81,7 +81,7 @@ def run_profile(
     trace_path = out_dir / f"{name}.trace.json"
     dot_path = out_dir / f"{name}.diag.dot"
     jsonl_path = out_dir / f"{name}.transcripts.jsonl"
-    env = dict(os.environ, LMFLOW_KERNEL_PATH=plugin_dir)
+    env = dict(os.environ, LAMFLOW_KERNEL_PATH=plugin_dir)
 
     cmd = [
         cli,

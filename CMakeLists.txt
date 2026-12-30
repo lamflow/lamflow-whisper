@@ -1,21 +1,21 @@
 cmake_minimum_required(VERSION 3.18)
-project(lmflow_whisper VERSION 0.7.2 LANGUAGES C CXX)
+project(lamflow_whisper VERSION 0.7.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-find_package(lmflow CONFIG REQUIRED)
+find_package(lamflow CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 
 # Locate or fetch whisper.cpp (pinned to v1.9.6 by default).
 set(WHISPER_SOURCE_DIR "" CACHE PATH "Path to an existing whisper.cpp source checkout (skips FetchContent download)")
 set(WHISPER_GIT_TAG "v1.9.6" CACHE STRING "whisper.cpp release tag fetched when WHISPER_SOURCE_DIR is unset")
-option(LMFLOW_WHISPER_ENABLE_METAL "Enable Apple Metal backend in ggml on macOS" OFF)
-option(LMFLOW_WHISPER_ENABLE_OPENMP "Enable OpenMP in ggml (whisper n_threads still parallelizes via std::thread)" OFF)
+option(LAMFLOW_WHISPER_ENABLE_METAL "Enable Apple Metal backend in ggml on macOS" OFF)
+option(LAMFLOW_WHISPER_ENABLE_OPENMP "Enable OpenMP in ggml (whisper n_threads still parallelizes via std::thread)" OFF)
 
-# Force static PIC build of whisper + ggml so the resulting LMFlow plugin is self-contained.
+# Force static PIC build of whisper + ggml so the resulting LamFlow plugin is self-contained.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -24,11 +24,11 @@ set(WHISPER_SDL2 OFF CACHE BOOL "" FORCE)
 set(WHISPER_CURL OFF CACHE BOOL "" FORCE)
 set(GGML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(GGML_OPENMP ${LMFLOW_WHISPER_ENABLE_OPENMP} CACHE BOOL "" FORCE)
+set(GGML_OPENMP ${LAMFLOW_WHISPER_ENABLE_OPENMP} CACHE BOOL "" FORCE)
 set(GGML_CCACHE OFF CACHE BOOL "" FORCE)
 if(APPLE)
-  set(GGML_METAL ${LMFLOW_WHISPER_ENABLE_METAL} CACHE BOOL "" FORCE)
-  set(GGML_METAL_EMBED_LIBRARY ${LMFLOW_WHISPER_ENABLE_METAL} CACHE BOOL "" FORCE)
+  set(GGML_METAL ${LAMFLOW_WHISPER_ENABLE_METAL} CACHE BOOL "" FORCE)
+  set(GGML_METAL_EMBED_LIBRARY ${LAMFLOW_WHISPER_ENABLE_METAL} CACHE BOOL "" FORCE)
 endif()
 
 if(WHISPER_SOURCE_DIR)
@@ -53,48 +53,48 @@ else()
 endif()
 
 # 1. Static registration library (usable for static embedding on mobile/edge targets).
-add_library(lmflow_whisper_static STATIC
+add_library(lamflow_whisper_static STATIC
   src/plugin_static.cc
 )
-target_include_directories(lmflow_whisper_static PUBLIC
+target_include_directories(lamflow_whisper_static PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-target_link_libraries(lmflow_whisper_static PUBLIC
-  lmflow::core_static
+target_link_libraries(lamflow_whisper_static PUBLIC
+  lamflow::core_static
   whisper
   Threads::Threads
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-  target_compile_options(lmflow_whisper_static PRIVATE -Wall -Wextra -Werror)
+  target_compile_options(lamflow_whisper_static PRIVATE -Wall -Wextra -Werror)
 elseif(MSVC)
-  target_compile_definitions(lmflow_whisper_static PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+  target_compile_definitions(lamflow_whisper_static PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
 
 # 2. Out-of-tree Plugin ABI v3 dynamic plugin (.so/.dylib/.dll) usable by CLI and Python.
-lmflow_add_plugin(lmflow_whisper
+lamflow_add_plugin(lamflow_whisper
   src/plugin.cc
 )
-target_include_directories(lmflow_whisper PRIVATE
+target_include_directories(lamflow_whisper PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/src"
 )
-target_link_libraries(lmflow_whisper PRIVATE
+target_link_libraries(lamflow_whisper PRIVATE
   whisper
   Threads::Threads
 )
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-  target_compile_options(lmflow_whisper PRIVATE -Wall -Wextra -Werror)
+  target_compile_options(lamflow_whisper PRIVATE -Wall -Wextra -Werror)
 elseif(MSVC)
-  target_compile_definitions(lmflow_whisper PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+  target_compile_definitions(lamflow_whisper PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
 endif()
 # Seal plugin DSO exports to the 3 Plugin ABI v3 entry points so internal ggml/whisper
-# symbols cannot collide when loaded alongside lmflow-llama or other GGML plugins.
+# symbols cannot collide when loaded alongside lamflow-llama or other GGML plugins.
 if(UNIX AND NOT APPLE)
-  target_link_options(lmflow_whisper PRIVATE
+  target_link_options(lamflow_whisper PRIVATE
     "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/plugin_exports.map"
     "-Wl,--exclude-libs,ALL"
   )
 elseif(APPLE)
-  target_link_options(lmflow_whisper PRIVATE
+  target_link_options(lamflow_whisper PRIVATE
     "-Wl,-exported_symbols_list,${CMAKE_CURRENT_SOURCE_DIR}/cmake/plugin_exports_macos.txt"
   )
 endif()
@@ -113,7 +113,7 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
   )
   target_link_libraries(whisper_plugin_test PRIVATE
-    lmflow::kernels
+    lamflow::kernels
     whisper
     Threads::Threads
   )
@@ -128,14 +128,14 @@ if(BUILD_TESTING)
   )
 
   # 2. CLI contract probing and end-to-end streaming YAML + --trace/--diag-dot + on_error:skip smoke test.
-  if(TARGET lmflow::cli)
+  if(TARGET lamflow::cli)
     add_test(
       NAME cli_whisper_contracts
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.py"
         contracts
-        "$<TARGET_FILE:lmflow::cli>"
-        "$<TARGET_FILE_DIR:lmflow_whisper>"
+        "$<TARGET_FILE:lamflow::cli>"
+        "$<TARGET_FILE_DIR:lamflow_whisper>"
     )
 
     add_test(
@@ -143,8 +143,8 @@ if(BUILD_TESTING)
       COMMAND "${Python3_EXECUTABLE}"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/cli_smoke.py"
         pipeline
-        "$<TARGET_FILE:lmflow::cli>"
-        "$<TARGET_FILE_DIR:lmflow_whisper>"
+        "$<TARGET_FILE:lamflow::cli>"
+        "$<TARGET_FILE_DIR:lamflow_whisper>"
         "${CMAKE_CURRENT_SOURCE_DIR}/pipelines/streaming_transcribe.yaml"
         "${_jfk_wav}"
         "${_tiny_model}"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CTest smoke checks for lmflow-whisper CLI contracts and end-to-end streaming YAML."""
+"""CTest smoke checks for lamflow-whisper CLI contracts and end-to-end streaming YAML."""
 import json
 import os
 import pathlib
@@ -8,7 +8,7 @@ import sys
 
 
 def test_contracts(cli: str, plugin_dir: str) -> None:
-    env = dict(os.environ, LMFLOW_KERNEL_PATH=plugin_dir)
+    env = dict(os.environ, LAMFLOW_KERNEL_PATH=plugin_dir)
     out = subprocess.check_output(
         [cli, "kernels", "--json", "--contracts"], env=env, text=True
     )
@@ -36,7 +36,7 @@ def test_pipeline(
     trace_path = out / "whisper.trace.json"
     dot_path = out / "whisper.diag.dot"
     jsonl_path = out / "transcripts.jsonl"
-    env = dict(os.environ, LMFLOW_KERNEL_PATH=plugin_dir)
+    env = dict(os.environ, LAMFLOW_KERNEL_PATH=plugin_dir)
 
     kv_args = [
         f"wav_path={pathlib.Path(wav_path).as_posix()}",

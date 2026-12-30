@@ -1,6 +1,6 @@
 // whisper_transcribe.hpp — thread-safe whisper.cpp transcription kernel with Reset() reuse.
-#ifndef LMFLOW_WHISPER_TRANSCRIBE_HPP_
-#define LMFLOW_WHISPER_TRANSCRIBE_HPP_
+#ifndef LAMFLOW_WHISPER_TRANSCRIBE_HPP_
+#define LAMFLOW_WHISPER_TRANSCRIBE_HPP_
 
 #include <whisper.h>
 
@@ -14,27 +14,27 @@
 #include <string>
 #include <vector>
 
-#include <lmflow/flow.hpp>
+#include <lamflow/flow.hpp>
 
 #include "audio_utils.hpp"
 
-namespace lmflow_whisper {
+namespace lamflow_whisper {
 
-class WhisperTranscribe : public lmflow::Kernel {
+class WhisperTranscribe : public lamflow::Kernel {
  public:
-  static void GetContract(lmflow::Contract& c) {
-    c.InputSetBuiltin(0, LMFLOW_TYPE_BUFFER);
-    c.OutputSetBuiltin(0, LMFLOW_TYPE_STR);
+  static void GetContract(lamflow::Contract& c) {
+    c.InputSetBuiltin(0, LAMFLOW_TYPE_BUFFER);
+    c.OutputSetBuiltin(0, LAMFLOW_TYPE_STR);
   }
 
   ~WhisperTranscribe() noexcept(false) override { ReleaseModel(); }
 
-  lmflow::Status Initialize(lmflow::Context& cc) override {
+  lamflow::Status Initialize(lamflow::Context& cc) override {
     const bool verbose = cc.OptionBool("verbose", false);
     ConfigureWhisperLogging(verbose);
 
     const char* model_cstr = nullptr;
-    if (cc.RequireOption("model_path", &model_cstr) != LMFLOW_OK || !model_cstr || !*model_cstr) {
+    if (cc.RequireOption("model_path", &model_cstr) != LAMFLOW_OK || !model_cstr || !*model_cstr) {
       return cc.Fail("WhisperTranscribe: required option 'model_path' is missing or empty");
     }
     model_path_ = model_cstr;
@@ -91,17 +91,17 @@ class WhisperTranscribe : public lmflow::Kernel {
     }
 
     cc.CounterAdd("whisper.model_loads", 1);
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status BeginRun(lmflow::Context& /*cc*/) override {
+  lamflow::Status BeginRun(lamflow::Context& /*cc*/) override {
     // Keep ctx_ and pooled whisper_state* resident across Graph::Reset().
     run_segment_seq_.store(0, std::memory_order_relaxed);
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Process(lmflow::Context& cc) override {
-    const lmflow::Packet pkt = cc.Input(0);
+  lamflow::Status Process(lamflow::Context& cc) override {
+    const lamflow::Packet pkt = cc.Input(0);
     PcmChunk chunk;
     std::string err;
     if (!ExtractMono16kAudio(pkt, default_sample_rate_, &chunk, &err)) {
@@ -117,7 +117,7 @@ class WhisperTranscribe : public lmflow::Kernel {
                            : "WhisperTranscribe: corrupt PCM audio contains NaN/Inf");
       }
       if (chunk.mono_16k.empty()) {
-        return lmflow::Status::Ok();
+        return lamflow::Status::Ok();
       }
       for (float& s : chunk.mono_16k) {
         if (!std::isfinite(s)) s = 0.0f;
@@ -219,7 +219,7 @@ class WhisperTranscribe : public lmflow::Kernel {
       payload = std::string(header) + esc_lang + "\",\"text\":\"" + esc_text + "\"}";
     }
 
-    lmflow::Packet out = lmflow::Packet::FromStr(payload.c_str());
+    lamflow::Packet out = lamflow::Packet::FromStr(payload.c_str());
     out.SetMetadata("whisper.text", combined_text.c_str());
     out.SetMetadata("whisper.language", language_.c_str());
     out.SetMetadata("whisper.segment_count", static_cast<int64_t>(n_segments));
@@ -235,12 +235,12 @@ class WhisperTranscribe : public lmflow::Kernel {
     cc.CounterAdd("whisper.audio_ms_total", audio_ms);
     cc.CounterAdd("whisper.infer_ms_total", static_cast<int64_t>(std::llround(infer_ms)));
     cc.Emit(0, std::move(out));
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
-  lmflow::Status Shutdown(lmflow::Context& /*cc*/) override {
+  lamflow::Status Shutdown(lamflow::Context& /*cc*/) override {
     ReleaseModel();
-    return lmflow::Status::Ok();
+    return lamflow::Status::Ok();
   }
 
  private:
@@ -300,6 +300,6 @@ class WhisperTranscribe : public lmflow::Kernel {
   std::atomic<int64_t> run_segment_seq_{0};
 };
 
-}  // namespace lmflow_whisper
+}  // namespace lamflow_whisper
 
-#endif  // LMFLOW_WHISPER_TRANSCRIBE_HPP_
+#endif  // LAMFLOW_WHISPER_TRANSCRIBE_HPP_
